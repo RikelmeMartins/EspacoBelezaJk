@@ -1,0 +1,85 @@
+package br.com.espacobelezajk.backend.service;
+
+import br.com.espacobelezajk.backend.dto.AgendamentoResponse;
+import br.com.espacobelezajk.backend.dto.CriarAgendamentoRequest;
+import br.com.espacobelezajk.backend.entity.Agendamento;
+import br.com.espacobelezajk.backend.entity.Servico;
+import br.com.espacobelezajk.backend.entity.StatusAgendamento;
+import br.com.espacobelezajk.backend.repository.AgendamentoRepository;
+import br.com.espacobelezajk.backend.repository.ServicoRepository;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+
+@Service
+public class AgendamentoService {
+
+    private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
+
+    private final AgendamentoRepository agendamentoRepository;
+    private final ServicoRepository servicoRepository;
+    private final DisponibilidadeService disponibilidadeService;
+
+    public AgendamentoService(AgendamentoRepository agendamentoRepository,
+                              ServicoRepository servicoRepository,
+                              DisponibilidadeService disponibilidadeService) {
+        this.agendamentoRepository = agendamentoRepository;
+        this.servicoRepository = servicoRepository;
+        this.disponibilidadeService = disponibilidadeService;
+    }
+
+    @Transactional
+    public AgendamentoResponse criar(CriarAgendamentoRequest req) {
+        String telefone = normalizarTelefone(req.clienteTelefone());
+        LocalDateTime agora = LocalDateTime.now(ZONA);
+
+        boolean jaTemAgendamento = agendamentoRepository
+                .existsByClienteTelefoneAndStatusAndInicioAfter(telefone, StatusAgendamento.AGENDADO, agora);
+        if (jaTemAgendamento) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Você já tem um horário marcado. Cancele ou remarque pelo link que recebeu.");
+        }
+
+        boolean horarioLivre = disponibilidadeService
+                .horariosLivres(req.data(), req.servicoId())
+                .contains(req.hora());
+        if (!horarioLivre) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Esse horário não está disponível. Escolha outro.");
+        }
+
+        Servico servico = servicoRepository.getReferenceById(req.servicoId());
+        Agendamento agendamento = new Agendamento(
+                req.clienteNome().trim(),
+                telefone,
+                servico,
+                req.data().atTime(req.hora())
+        );
+
+        try {
+            agendamentoRepository.saveAndFlush(agendamento);
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Esse horário acabou de ser reservado por outra pessoa. Escolha outro.");
+        }
+
+        return AgendamentoResponse.de(agendamento);
+    }
+
+    static String normalizarTelefone(String telefone) {
+        String digitos = telefone.replaceAll("\\D", "");
+        if (digitos.startsWith("55") && digitos.length() >= 12) {
+            digitos = digitos.substring(2);
+        }
+        if (digitos.length() != 10 && digitos.length() != 11) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Informe o telefone com DDD.");
+        }
+        return digitos;
+    }
+}
