@@ -16,11 +16,13 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
+import java.time.Duration;
 
 @Service
 public class AgendamentoService {
 
     private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
+    private static final Duration ANTECEDENCIA_MINIMA = Duration.ofHours(3);
 
     private final AgendamentoRepository agendamentoRepository;
     private final ServicoRepository servicoRepository;
@@ -75,6 +77,27 @@ public class AgendamentoService {
     @Transactional(readOnly = true)
     public AgendamentoResponse consultar(UUID token) {
         return AgendamentoResponse.de(buscarPorToken(token));
+    }
+
+    @Transactional
+    public AgendamentoResponse cancelar(UUID token) {
+        Agendamento agendamento = buscarPorToken(token);
+        validarPodeAlterar(agendamento);
+        agendamento.setStatus(StatusAgendamento.CANCELADO);
+        return AgendamentoResponse.de(agendamento);
+    }
+
+    private void validarPodeAlterar(Agendamento agendamento) {
+        if (agendamento.getStatus() != StatusAgendamento.AGENDADO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Este agendamento não pode mais ser alterado.");
+        }
+
+        LocalDateTime limite = agendamento.getInicio().minus(ANTECEDENCIA_MINIMA);
+        if (LocalDateTime.now(ZONA).isAfter(limite)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Alterações só podem ser feitas até 3 horas antes. Entre em contato com o salão.");
+        }
     }
 
     private Agendamento buscarPorToken(UUID token) {

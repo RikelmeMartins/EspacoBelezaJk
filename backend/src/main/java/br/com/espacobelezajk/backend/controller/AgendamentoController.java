@@ -29,4 +29,9 @@ public class AgendamentoController {
     public AgendamentoResponse consultar(@PathVariable UUID token) {
         return agendamentoService.consultar(token);
     }
+
+    @PatchMapping("/{token}/cancelar")
+    public AgendamentoResponse cancelar(@PathVariable UUID token) {
+        return agendamentoService.cancelar(token);
+    }
 }
