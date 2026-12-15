@@ -18,6 +18,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.UUID;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
 
 @Service
 public class AgendamentoService {
@@ -110,6 +113,14 @@ public class AgendamentoService {
         }
 
         return AgendamentoResponse.de(agendamento);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocalTime> horariosParaRemarcar(UUID token, LocalDate data) {
+        Agendamento agendamento = buscarPorToken(token);
+        validarPodeAlterar(agendamento);
+        return disponibilidadeService.horariosLivres(
+                data, agendamento.getServico().getId(), agendamento.getId());
     }
 
     private void validarPodeAlterar(Agendamento agendamento) {
