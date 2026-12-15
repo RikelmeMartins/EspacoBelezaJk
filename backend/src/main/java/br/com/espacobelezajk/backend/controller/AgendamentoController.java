@@ -2,6 +2,7 @@ package br.com.espacobelezajk.backend.controller;
 
 import br.com.espacobelezajk.backend.dto.AgendamentoResponse;
 import br.com.espacobelezajk.backend.dto.CriarAgendamentoRequest;
+import br.com.espacobelezajk.backend.dto.RemarcarAgendamentoRequest;
 import br.com.espacobelezajk.backend.service.AgendamentoService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -34,4 +35,11 @@ public class AgendamentoController {
     public AgendamentoResponse cancelar(@PathVariable UUID token) {
         return agendamentoService.cancelar(token);
     }
+
+    @PatchMapping("/{token}/remarcar")
+    public AgendamentoResponse remarcar(@PathVariable UUID token,
+                                        @Valid @RequestBody RemarcarAgendamentoRequest req) {
+        return agendamentoService.remarcar(token, req);
+    }
+
 }

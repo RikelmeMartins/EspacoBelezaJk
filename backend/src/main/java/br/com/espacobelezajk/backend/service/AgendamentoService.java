@@ -2,6 +2,7 @@ package br.com.espacobelezajk.backend.service;
 
 import br.com.espacobelezajk.backend.dto.AgendamentoResponse;
 import br.com.espacobelezajk.backend.dto.CriarAgendamentoRequest;
+import br.com.espacobelezajk.backend.dto.RemarcarAgendamentoRequest;
 import br.com.espacobelezajk.backend.entity.Agendamento;
 import br.com.espacobelezajk.backend.entity.Servico;
 import br.com.espacobelezajk.backend.entity.StatusAgendamento;
@@ -84,6 +85,30 @@ public class AgendamentoService {
         Agendamento agendamento = buscarPorToken(token);
         validarPodeAlterar(agendamento);
         agendamento.setStatus(StatusAgendamento.CANCELADO);
+        return AgendamentoResponse.de(agendamento);
+    }
+
+    @Transactional
+    public AgendamentoResponse remarcar(UUID token, RemarcarAgendamentoRequest req) {
+        Agendamento agendamento = buscarPorToken(token);
+        validarPodeAlterar(agendamento);
+
+        boolean horarioLivre = disponibilidadeService
+                .horariosLivres(req.data(), agendamento.getServico().getId(), agendamento.getId())
+                .contains(req.hora());
+        if (!horarioLivre) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Esse horário não está disponível. Escolha outro.");
+        }
+
+        agendamento.remarcar(req.data().atTime(req.hora()));
+        try {
+            agendamentoRepository.flush();
+        } catch (DataIntegrityViolationException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Esse horário acabou de ser reservado por outra pessoa. Escolha outro.");
+        }
+
         return AgendamentoResponse.de(agendamento);
     }
 
