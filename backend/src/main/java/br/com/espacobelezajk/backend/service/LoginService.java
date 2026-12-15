@@ -15,22 +15,28 @@ public class LoginService {
     private final AdministradorRepository administradorRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final LimiteLoginService limiteLoginService;
 
     public LoginService(AdministradorRepository administradorRepository,
                         PasswordEncoder passwordEncoder,
-                        TokenService tokenService) {
+                        TokenService tokenService,
+                        LimiteLoginService limiteLoginService) {
         this.administradorRepository = administradorRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.limiteLoginService = limiteLoginService;
     }
 
-    public LoginResponse entrar(LoginRequest req) {
+    public LoginResponse entrar(LoginRequest req, String ip) {
+        limiteLoginService.registrarTentativa(ip);
+
         Administrador administrador = administradorRepository
                 .findByEmail(req.email().trim().toLowerCase())
                 .filter(a -> passwordEncoder.matches(req.senha(), a.getSenhaHash()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "E-mail ou senha incorretos."));
 
+        limiteLoginService.limpar(ip);
         return new LoginResponse(tokenService.gerar(administrador), administrador.getNome());
     }
 }

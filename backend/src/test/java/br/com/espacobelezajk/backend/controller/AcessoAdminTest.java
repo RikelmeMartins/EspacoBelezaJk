@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import br.com.espacobelezajk.backend.service.LimiteLoginService;
 
 import java.util.Optional;
 
@@ -26,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest({LoginController.class, AdministradorController.class})
-@Import({SecurityConfig.class, JwtConfig.class, TokenService.class, LoginService.class})
+@Import({SecurityConfig.class, JwtConfig.class, TokenService.class, LoginService.class, LimiteLoginService.class})
 @TestPropertySource(properties = "app.jwt.secret=segredo-usado-somente-nos-testes-123")
 class AcessoAdminTest {
 
@@ -87,5 +88,20 @@ class AcessoAdminTest {
                         .content("{\"email\":\"dona@teste.com\",\"senha\":\"errada\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.erro").value("E-mail ou senha incorretos."));
+    }
+
+    @Test
+    void bloqueiaDepoisDeCincoTentativas() throws Exception {
+        String corpo = "{\"email\":\"dona@teste.com\",\"senha\":\"errada\"}";
+
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(post("/api/login").remoteAddress("10.0.0.9")
+                            .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mvc.perform(post("/api/login").remoteAddress("10.0.0.9")
+                        .contentType(MediaType.APPLICATION_JSON).content(corpo))
+                .andExpect(status().isTooManyRequests());
     }
 }

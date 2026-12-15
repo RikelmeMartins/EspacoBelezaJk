@@ -3,6 +3,7 @@ package br.com.espacobelezajk.backend.controller;
 import br.com.espacobelezajk.backend.dto.LoginRequest;
 import br.com.espacobelezajk.backend.dto.LoginResponse;
 import br.com.espacobelezajk.backend.service.LoginService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,7 +21,7 @@ public class LoginController {
     }
 
     @PostMapping
-    public LoginResponse entrar(@Valid @RequestBody LoginRequest req) {
-        return loginService.entrar(req);
+    public LoginResponse entrar(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        return loginService.entrar(req, http.getRemoteAddr());
     }
 }
