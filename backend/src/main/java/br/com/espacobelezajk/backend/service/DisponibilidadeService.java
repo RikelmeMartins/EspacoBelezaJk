@@ -44,6 +44,11 @@ public class DisponibilidadeService {
 
     @Transactional(readOnly = true)
     public List<LocalTime> horariosLivres(LocalDate data, Long servicoId) {
+        return horariosLivres(data, servicoId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocalTime> horariosLivres(LocalDate data, Long servicoId, Long agendamentoIgnoradoId) {
         Servico servico = servicoRepository.findById(servicoId)
                 .filter(Servico::getAtivo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Serviço não encontrado."));
@@ -54,7 +59,7 @@ public class DisponibilidadeService {
         }
 
         Duration duracao = Duration.ofMinutes(servico.getDuracaoMin());
-        List<Intervalo> ocupados = buscarOcupados(data);
+        List<Intervalo> ocupados = buscarOcupados(data, agendamentoIgnoradoId);
 
         short diaSemana = (short) data.getDayOfWeek().getValue();
         List<HorarioTrabalho> periodos = horarioTrabalhoRepository.findByDiaSemanaOrderByHoraInicioAsc(diaSemana);
@@ -82,7 +87,7 @@ public class DisponibilidadeService {
         return livres;
     }
 
-    private List<Intervalo> buscarOcupados(LocalDate data) {
+    private List<Intervalo> buscarOcupados(LocalDate data, Long agendamentoIgnoradoId) {
         LocalDateTime inicioDia = data.atStartOfDay();
         LocalDateTime fimDia = data.plusDays(1).atStartOfDay();
 
@@ -91,6 +96,9 @@ public class DisponibilidadeService {
             ocupados.add(new Intervalo(b.getInicio(), b.getFim()));
         }
         for (Agendamento a : agendamentoRepository.buscarAtivosQueCruzam(inicioDia, fimDia)) {
+            if (a.getId().equals(agendamentoIgnoradoId)) {
+                continue;
+            }
             ocupados.add(new Intervalo(a.getInicio(), a.getFim()));
         }
         return ocupados;
