@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.UUID;
 
 @Service
 public class AgendamentoService {
@@ -69,6 +70,17 @@ public class AgendamentoService {
         }
 
         return AgendamentoResponse.de(agendamento);
+    }
+
+    @Transactional(readOnly = true)
+    public AgendamentoResponse consultar(UUID token) {
+        return AgendamentoResponse.de(buscarPorToken(token));
+    }
+
+    private Agendamento buscarPorToken(UUID token) {
+        return agendamentoRepository.findByToken(token)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Agendamento não encontrado."));
     }
 
     static String normalizarTelefone(String telefone) {
