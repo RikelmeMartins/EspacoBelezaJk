@@ -20,10 +20,14 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -85,6 +89,25 @@ class HorarioAdminTest {
         cadastrar(8, "13:00", "18:00")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detalhes.diaSemana").exists());
+    }
+
+    @Test
+    void removeHorario() throws Exception {
+        HorarioTrabalho sabado = new HorarioTrabalho(DayOfWeek.SATURDAY, LocalTime.of(9, 0), LocalTime.of(13, 0));
+        when(horarioTrabalhoRepository.findById(5L)).thenReturn(Optional.of(sabado));
+
+        mvc.perform(delete("/api/admin/horarios/5").with(jwt())).andExpect(status().isNoContent());
+
+        verify(horarioTrabalhoRepository).delete(sabado);
+    }
+
+    @Test
+    void removerInexistenteDevolve404() throws Exception {
+        mvc.perform(delete("/api/admin/horarios/99").with(jwt()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.erro").value("Horário não encontrado."));
+
+        verify(horarioTrabalhoRepository, never()).delete(any());
     }
 
     private ResultActions cadastrar(int dia, String inicio, String fim) throws Exception {

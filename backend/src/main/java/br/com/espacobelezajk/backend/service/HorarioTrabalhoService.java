@@ -45,4 +45,11 @@ public class HorarioTrabalhoService {
         HorarioTrabalho horario = new HorarioTrabalho(dia, req.horaInicio(), req.horaFim());
         return HorarioResponse.de(horarioTrabalhoRepository.save(horario));
     }
+
+    public void remover(Long id) {
+        HorarioTrabalho horario = horarioTrabalhoRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Horário não encontrado."));
+        horarioTrabalhoRepository.delete(horario);
+    }
 }
