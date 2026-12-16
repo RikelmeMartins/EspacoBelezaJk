@@ -1,6 +1,8 @@
 package br.com.espacobelezajk.backend.service;
 
+import br.com.espacobelezajk.backend.dto.SalvarServicoRequest;
 import br.com.espacobelezajk.backend.dto.ServicoResponse;
+import br.com.espacobelezajk.backend.entity.Servico;
 import br.com.espacobelezajk.backend.repository.ServicoRepository;
 import org.springframework.stereotype.Service;
 
@@ -19,5 +21,16 @@ public class ServicoService {
         return servicoRepository.findByAtivoTrueOrderByNomeAsc().stream()
                 .map(ServicoResponse::de)
                 .toList();
+    }
+
+    public List<ServicoResponse> listarTodos() {
+        return servicoRepository.findAllByOrderByNomeAsc().stream()
+                .map(ServicoResponse::de)
+                .toList();
+    }
+
+    public ServicoResponse criar(SalvarServicoRequest req) {
+        Servico servico = new Servico(req.nome().trim(), req.duracaoMin(), req.preco());
+        return ServicoResponse.de(servicoRepository.save(servico));
     }
 }
