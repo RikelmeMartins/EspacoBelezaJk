@@ -4,6 +4,7 @@ import br.com.espacobelezajk.backend.config.JwtConfig;
 import br.com.espacobelezajk.backend.config.SecurityConfig;
 import br.com.espacobelezajk.backend.entity.Agendamento;
 import br.com.espacobelezajk.backend.entity.Servico;
+import br.com.espacobelezajk.backend.entity.StatusAgendamento;
 import br.com.espacobelezajk.backend.repository.AgendamentoRepository;
 import br.com.espacobelezajk.backend.service.AgendaService;
 import org.junit.jupiter.api.Test;
@@ -17,11 +18,13 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,6 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class AgendaAdminTest {
 
     private static final LocalDateTime DIA_10 = LocalDateTime.of(2099, 1, 10, 0, 0);
+    private static final LocalDateTime JA_PASSOU = LocalDateTime.of(2020, 1, 10, 9, 0);
+    private static final LocalDateTime AINDA_VAI_SER = LocalDateTime.of(2099, 1, 10, 9, 0);
 
     @Autowired
     private MockMvc mvc;
@@ -83,5 +88,67 @@ class AgendaAdminTest {
         mvc.perform(get("/api/admin/agenda")
                         .param("inicio", "2099-01-01").param("fim", "2099-02-01").with(jwt()))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void concluiAtendimento() throws Exception {
+        existe(JA_PASSOU, StatusAgendamento.AGENDADO);
+
+        mvc.perform(patch("/api/admin/agenda/1/concluir").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONCLUIDO"));
+    }
+
+    @Test
+    void corrigeConcluidoParaFalta() throws Exception {
+        existe(JA_PASSOU, StatusAgendamento.CONCLUIDO);
+
+        mvc.perform(patch("/api/admin/agenda/1/falta").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("FALTOU"));
+    }
+
+    @Test
+    void naoConcluiAntesDeComecar() throws Exception {
+        existe(AINDA_VAI_SER, StatusAgendamento.AGENDADO);
+
+        mvc.perform(patch("/api/admin/agenda/1/concluir").with(jwt()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.erro").value("Esse atendimento ainda não começou."));
+    }
+
+    @Test
+    void naoConcluiCancelado() throws Exception {
+        existe(JA_PASSOU, StatusAgendamento.CANCELADO);
+
+        mvc.perform(patch("/api/admin/agenda/1/concluir").with(jwt())).andExpect(status().isConflict());
+    }
+
+    @Test
+    void cancelaAgendado() throws Exception {
+        existe(AINDA_VAI_SER, StatusAgendamento.AGENDADO);
+
+        mvc.perform(patch("/api/admin/agenda/1/cancelar").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELADO"));
+    }
+
+    @Test
+    void naoCancelaConcluido() throws Exception {
+        existe(JA_PASSOU, StatusAgendamento.CONCLUIDO);
+
+        mvc.perform(patch("/api/admin/agenda/1/cancelar").with(jwt())).andExpect(status().isConflict());
+    }
+
+    @Test
+    void agendamentoInexistenteDevolve404() throws Exception {
+        mvc.perform(patch("/api/admin/agenda/99/concluir").with(jwt())).andExpect(status().isNotFound());
+    }
+
+    private void existe(LocalDateTime inicio, StatusAgendamento statusAtual) {
+        Servico manicure = new Servico("Manicure", 60, new BigDecimal("35.00"));
+        Agendamento agendamento = new Agendamento("Maria", "11999990000", manicure, inicio);
+        agendamento.setStatus(statusAtual);
+        when(agendamentoRepository.findById(1L)).thenReturn(Optional.of(agendamento));
     }
 }
